@@ -1,0 +1,30 @@
+# ─── Meeting Automation (also used for WhatsApp Web monitoring) ───
+# Supports Microsoft Edge (default) and Google Chrome
+selenium>=4.18.0
+undetected-chromedriver>=3.5.5   # Chrome support
+webdriver-manager>=4.0.1          # Auto-downloads EdgeDriver and ChromeDriver
+
+# ─── Audio Capture & Playback ─────────────────────────────────────
+sounddevice>=0.4.6
+soundfile>=0.12.1
+numpy>=1.26.0
+
+
+# ─── Speech-to-Text (Whisper) ─────────────────────────────────────
+openai-whisper>=20231117
+torch>=2.2.0
+torchaudio>=2.2.0
+
+# ─── Voice Cloning (Coqui TTS) ────────────────────────────────────
+
+# ─── AI Responder (OpenAI / Ollama) ───────────────────────────────
+openai>=1.14.0
+requests>=2.31.0
+
+# ─── Scheduling ───────────────────────────────────────────────────
+schedule>=1.2.1
+
+# ─── Utilities ────────────────────────────────────────────────────
+python-dotenv>=1.0.1
+colorlog>=6.8.2
+pydub>=0.25.1

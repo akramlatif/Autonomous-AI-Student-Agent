@@ -1,0 +1,39 @@
+# Environment variables — NEVER commit this
+.env
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# WhatsApp Web persistent Chrome profile (saves your QR scan login)
+data/whatsapp_profile/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# TTS / Whisper model cache
+~/.local/share/tts/
+~/.cache/whisper/
+
+# Generated lecture notes (optional — remove if you want to track notes)
+data/lecture_notes/*.md
+
+# Voice samples (private — do not commit)
+data/voice_samples/*.wav
+data/voice_samples/*.mp3
+
+# Temp audio files
+*.wav
+!data/voice_samples/reference.wav
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store

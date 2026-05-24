@@ -1,0 +1,97 @@
+{
+  "student": {
+    "name": "Akram Latif",
+    "trigger_words": ["Akram", "Akram Latif", "15"],
+    "default_response": "Present sir",
+    "language": "en",
+    "response_style": "short, polite, student-like"
+  },
+
+  "schedule": [
+    {
+      "subject": "Operating Systems",
+      "meeting_url": "https://meet.google.com/xxx-yyyy-zzz",
+      "platform": "google_meet",
+      "day": "Monday",
+      "time": "09:00",
+      "duration_minutes": 60
+    },
+    {
+      "subject": "Data Structures",
+      "meeting_url": "https://meet.google.com/aaa-bbbb-ccc",
+      "platform": "google_meet",
+      "day": "Wednesday",
+      "time": "11:00",
+      "duration_minutes": 60
+    }
+  ],
+
+  "whatsapp": {
+    "enabled": true,
+    "chrome_profile_dir": "data/whatsapp_profile",
+    "poll_interval_seconds": 30,
+    "groups": [
+      {
+        "name": "Operating Systems Class",
+        "subject": "Operating Systems",
+        "duration_minutes": 60
+      },
+      {
+        "name": "Data Structures Class",
+        "subject": "Data Structures",
+        "duration_minutes": 60
+      },
+      {
+        "name": "University Updates",
+        "subject": "General",
+        "duration_minutes": 60
+      }
+    ]
+  },
+
+  "meeting": {
+    "browser": "chrome",
+    "student_display_name": "Akram Latif",
+    "platform": "google_meet",
+    "join_headless": false,
+    "chrome_driver_path": "auto"
+  },
+
+  "audio": {
+    "capture_device": "default",
+    "output_device": "CABLE Input (VB-Audio Virtual Cable)",
+    "sample_rate": 16000,
+    "chunk_duration_seconds": 5
+  },
+
+  "voice_cloning": {
+    "model": "tts_models/multilingual/multi-dataset/xtts_v2",
+    "reference_audio": "data/voice_samples/reference.wav",
+    "language": "en",
+    "speed": 1.0
+  },
+
+  "llm": {
+    "use_local_llm": false,
+    "openai_model": "gpt-4o-mini",
+    "ollama_model": "llama3",
+    "ollama_base_url": "http://localhost:11434",
+    "api_key_env": "OPENAI_API_KEY",
+    "system_prompt": "You are Akram Latif, a university student attending an online class. Answer questions briefly, politely, and like a real student would. Keep responses to 1-2 sentences maximum. Do not explain too much.",
+    "max_tokens": 80
+  },
+
+  "transcription": {
+    "whisper_model": "base",
+    "language": "en"
+  },
+
+  "notes": {
+    "output_dir": "data/lecture_notes",
+    "format": "markdown",
+    "bullet_points": true,
+    "summary_length": "short"
+  },
+
+  "log_level": "INFO"
+}
