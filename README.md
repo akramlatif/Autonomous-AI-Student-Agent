@@ -20,6 +20,31 @@
 
 ---
 
+## Working with lecture transcripts
+
+From the project root, you can format an existing UTF-8 transcript without
+a meeting, microphone, network connection or third-party Python dependencies.
+
+```bash
+python main.py --transcript lecture.txt --subject "Operating Systems" --offline
+```
+
+Offline mode writes the original text as Markdown. Omit `--offline` to request
+study notes from the configured provider. OpenAI mode sends transcript sections
+to OpenAI. Local mode sends them to the configured Ollama server. Use only
+material you have permission to process. Long lectures use multiple requests,
+which may increase usage costs. If a provider fails, the document includes
+the original text of each affected section. Treat these files as private.
+
+Only one session can use the browser and audio devices at a time. An overlapping
+start is skipped. Ctrl+C waits for the active session to save its document.
+Voice output requires the optional TTS package and your own local recording.
+Use meeting or recording features only with permission and disclose automation.
+
+Run the regression suite with `python -m unittest discover -s tests -v` after
+installing `schedule`. Tests use synthetic inputs and mocked devices. No live
+meeting, message, recording or provider key is required.
+
 ## ✨ Features
 
 | Feature | Description |
@@ -281,7 +306,7 @@ python main.py --no-whatsapp
 
 After each class, structured notes are saved as Markdown:
 ```
-data/lecture_notes/2026-05-24_09-00_Operating_Systems.md
+data/lecture_notes/2026-05-24_09-00-00_Operating_Systems_0123456789.md
 ```
 
 Example output:

@@ -52,9 +52,9 @@ class NameDetector:
     def __init__(self, config: dict):
         student_cfg       = config.get("student", {})
         self.trigger_words = [
-            w.lower() for w in student_cfg.get(
+            w.strip().lower() for w in student_cfg.get(
                 "trigger_words", ["Akram", "Akram Latif"]
-            )
+            ) if isinstance(w, str) and w.strip()
         ]
         # Build a combined regex for name detection
         escaped = [re.escape(w) for w in self.trigger_words]
@@ -71,7 +71,7 @@ class NameDetector:
           'question'   — name heard + question context follows
           None         — name not found
         """
-        if not text:
+        if not text or not self.trigger_words:
             return None
 
         match = self.name_re.search(text)
@@ -84,15 +84,14 @@ class NameDetector:
         # Check for question markers after the name
         for pattern in self.QUESTION_PATTERNS:
             if re.search(pattern, after_name, re.IGNORECASE):
-                logger.info(f"Name detected (question): '{text.strip()}'")
+                logger.info("Name detected (question)")
                 return "question"
 
         # Check for attendance markers anywhere in the sentence
         for pattern in self.ATTENDANCE_PATTERNS:
             if re.search(pattern, text_lower, re.IGNORECASE):
-                logger.info(f"Name detected (attendance): '{text.strip()}'")
+                logger.info("Name detected (attendance)")
                 return "attendance"
 
-        # Name found but context is unclear → treat as attendance
-        logger.info(f"Name detected (generic): '{text.strip()}'")
-        return "attendance"
+        # A passing mention alone should never cause audio playback.
+        return None

@@ -39,6 +39,7 @@ class AudioListener:
             f"AudioListener: capturing from device '{self.device}' "
             f"at {self.sample_rate} Hz, {self.chunk_secs}s chunks."
         )
+        self._queue = queue.Queue(maxsize=20)
         self._stop_event.clear()
         self._stream = sd.InputStream(
             samplerate=self.sample_rate,
@@ -54,9 +55,11 @@ class AudioListener:
         """Stop audio capture."""
         self._stop_event.set()
         if self._stream:
-            self._stream.stop()
-            self._stream.close()
-            self._stream = None
+            stream, self._stream = self._stream, None
+            try:
+                stream.stop()
+            finally:
+                stream.close()
         logger.info("AudioListener: stopped.")
 
     def get_chunk(self, timeout: float = 10.0) -> np.ndarray | None:

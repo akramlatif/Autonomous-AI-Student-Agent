@@ -28,19 +28,18 @@ import json
 import logging
 import argparse
 import threading
+import tempfile
 import time
 import datetime
 import sys
-import os
-from dotenv import load_dotenv
-from colorlog import ColoredFormatter
-
-# Load .env file first so OPENAI_API_KEY is available to all modules
-load_dotenv()
-
-# ─── Setup Logging ────────────────────────────────────────────────────────────
+from pathlib import Path
 
 def setup_logging(level: str = "INFO"):
+    try:
+        from colorlog import ColoredFormatter
+    except ImportError:
+        logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO))
+        return
     handler = logging.StreamHandler()
     handler.setFormatter(ColoredFormatter(
         "%(log_color)s%(asctime)s [%(levelname)s]%(reset)s %(name)s — %(message)s",
@@ -57,16 +56,7 @@ def setup_logging(level: str = "INFO"):
 
 # ─── Imports ──────────────────────────────────────────────────────────────────
 
-from modules.meeting_joiner    import MeetingJoiner
-from modules.audio_listener    import AudioListener
-from modules.speech_to_text    import SpeechToText
-from modules.name_detector     import NameDetector
-from modules.ai_responder      import AIResponder
-from modules.voice_generator   import VoiceGenerator
-from modules.audio_output      import AudioOutput
-from modules.notes_generator   import NotesGenerator
-from modules.whatsapp_monitor  import WhatsAppMonitor
-from scheduler                 import ClassScheduler
+from modules.notes_generator import NotesGenerator
 
 logger = logging.getLogger("main")
 
@@ -86,6 +76,14 @@ class StudentAgent:
     """
 
     def __init__(self, config: dict):
+        from modules.meeting_joiner    import MeetingJoiner
+        from modules.audio_listener    import AudioListener
+        from modules.speech_to_text    import SpeechToText
+        from modules.name_detector     import NameDetector
+        from modules.ai_responder      import AIResponder
+        from modules.voice_generator   import VoiceGenerator
+        from modules.audio_output      import AudioOutput
+
         self.config = config
         self.joiner  = MeetingJoiner(config)
         self.listener = AudioListener(config)
@@ -95,7 +93,9 @@ class StudentAgent:
         self.voice    = VoiceGenerator(config)
         self.output   = AudioOutput(config)
         self.notes    = NotesGenerator(config)
-        self._active  = False
+        self._active = False
+        self._session_lock = threading.Lock()
+        self._closing = threading.Event()
 
     def run_session(self, meeting_url: str, platform: str, subject: str, duration_minutes: int = 60):
         """
@@ -104,21 +104,35 @@ class StudentAgent:
         """
         logger.info(f"═══ Starting session: {subject} ({duration_minutes} min) ═══")
 
-        # 1. Join meeting
-        joined = self.joiner.join(meeting_url, platform)
-        if not joined:
-            logger.error("Failed to join meeting. Aborting session.")
+        if not self._session_lock.acquire(blocking=False):
+            logger.warning("Session already in progress. Skipping duplicate start.")
             return
-
-        # 2. Start audio capture
-        self.listener.start()
-        self._active = True
-        end_time = time.time() + (duration_minutes * 60)
-
-        logger.info("Listening for lecture audio...")
         try:
-            while self._active and time.time() < end_time:
-                chunk = self.listener.get_chunk(timeout=8)
+            if self._closing.is_set():
+                return
+            self._run_session(meeting_url, platform, subject, duration_minutes)
+        finally:
+            self._session_lock.release()
+
+    def _run_session(self, meeting_url, platform, subject, duration_minutes):
+        self.responder.context_buffer.clear()
+        self._active = True
+        capture_started = False
+        try:
+            if not self.joiner.join(meeting_url, platform):
+                logger.error("Failed to join meeting. Aborting session.")
+                return
+            if not self._active or self._closing.is_set():
+                return
+            capture_started = True
+            self.listener.start()
+            end_time = time.monotonic() + duration_minutes * 60
+            logger.info("Listening for lecture audio...")
+            while self._active and not self._closing.is_set():
+                remaining = end_time - time.monotonic()
+                if remaining <= 0:
+                    break
+                chunk = self.listener.get_chunk(timeout=min(remaining, 2))
                 if chunk is None:
                     continue
 
@@ -127,7 +141,6 @@ class StudentAgent:
                 if not text:
                     continue
 
-                logger.debug(f"Transcript: {text}")
 
                 # 4. Add to notes + responder context
                 self.notes.add_segment(text)
@@ -136,24 +149,42 @@ class StudentAgent:
                 # 5. Detect name
                 trigger = self.detector.detect(text)
                 if trigger:
-                    self._handle_trigger(trigger, text)
+                    try:
+                        self._handle_trigger(trigger, text)
+                    except Exception as exc:
+                        logger.warning("Response unavailable (%s). Continuing notes.", type(exc).__name__)
 
         except KeyboardInterrupt:
             logger.info("Session interrupted by user (Ctrl+C).")
 
         finally:
-            # 6. Clean up
             self._active = False
-            self.listener.stop()
-            self.joiner.leave()
+            if capture_started:
+                try:
+                    self.listener.stop()
+                except Exception:
+                    logger.warning("Could not stop the audio stream cleanly.")
+            try:
+                self.joiner.leave()
+            except Exception:
+                logger.warning("Could not close the browser cleanly.")
+            self.responder.context_buffer.clear()
+            if capture_started:
+                try:
+                    notes_path = self.notes.generate(subject=subject)
+                    if notes_path:
+                        logger.info("Session document saved: %s", notes_path)
+                except OSError:
+                    self._closing.set()
+                    logger.error("Document save failed. Further sessions paused to prevent mixing transcripts.")
+                    raise
 
-            # 7. Generate notes
-            logger.info("Generating lecture notes...")
-            notes_path = self.notes.generate(subject=subject)
-            if notes_path:
-                logger.info(f"Lecture notes saved: {notes_path}")
-
-            logger.info("═══ Session complete ═══")
+    def shutdown(self):
+        self._closing.set()
+        self.stop()
+        # Allow the active session to finish writing its document.
+        with self._session_lock:
+            pass
 
     def stop(self):
         self._active = False
@@ -163,14 +194,12 @@ class StudentAgent:
     def _handle_trigger(self, trigger_type: str, context_text: str):
         """Generate a spoken response and play it through the virtual mic."""
         response_text = self.responder.respond(trigger_type, context_text)
-        logger.info(f"Responding [{trigger_type}]: '{response_text}'")
+        logger.info(f"Responding [{trigger_type}]")
 
-        # Synthesise voice
-        wav_path = self.voice.synthesise(response_text)
-
-        # Play through virtual microphone
-        self.output.play(wav_path)
-
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "response.wav")
+            self.voice.synthesise(response_text, output_path=path)
+            self.output.play(path)
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
 
@@ -189,10 +218,26 @@ def main():
     parser.add_argument("--platform",        default="google_meet",  help="Platform (google_meet|zoom|teams)")
     parser.add_argument("--list-devices",    action="store_true",    help="List audio devices and exit")
     parser.add_argument("--no-whatsapp",     action="store_true",    help="Disable WhatsApp monitoring")
+    parser.add_argument("--transcript", help="UTF-8 transcript to process without meeting or audio devices")
+    parser.add_argument("--subject", default="Lecture", help="Subject for imported notes")
+    parser.add_argument("--offline", action="store_true", help="Format the imported text without an AI provider")
     args = parser.parse_args()
+    if args.offline and not args.transcript:
+        parser.error("--offline requires --transcript")
+    if not args.offline:
+        from dotenv import load_dotenv
+        load_dotenv(Path(args.config).resolve().with_name(".env"))
 
     config = load_config(args.config)
     setup_logging(config.get("log_level", "INFO"))
+    if args.transcript:
+        try:
+            path = NotesGenerator(config).generate_from_file(
+                args.transcript, args.subject, offline=args.offline)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(path)
+        return
 
     # ── List audio devices ──────────────────────────────────────
     if args.list_devices:
@@ -202,6 +247,7 @@ def main():
 
     # ── Test: WhatsApp link/time parser ────────────────────────
     if args.test_whatsapp or args.test_all:
+        from modules.whatsapp_monitor import WhatsAppMonitor
         logger.info("=== WhatsApp Parser Test ===")
         test_messages = [
             "Class link: https://meet.google.com/abc-defg-hij at 9:30 AM",
@@ -218,6 +264,7 @@ def main():
     # ── Test: name detection ────────────────────────────────────
     if args.test_detect or args.test_all:
         logger.info("=== Name Detection Test ===")
+        from modules.name_detector import NameDetector
         detector = NameDetector(config)
         test_phrases = [
             "Is Akram present today?",
@@ -232,14 +279,18 @@ def main():
     # ── Test: voice synthesis ───────────────────────────────────
     if args.test_voice or args.test_all:
         logger.info("=== Voice Synthesis Test ===")
+        from modules.voice_generator import VoiceGenerator
+        from modules.audio_output import AudioOutput
         voice = VoiceGenerator(config)
         output = AudioOutput(config)
-        wav = voice.speak("Present sir, I am here and listening.")
-        output.play(wav)
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "test.wav")
+            voice.synthesise("Voice output test.", output_path=path)
+            output.play(path)
 
     # ── Test: join specific meeting ────────────────────────────
     if args.test_join:
-        url = args.url or config.get("schedule", [{}])[0].get("meeting_url", "")
+        url = args.url or (config.get("schedule") or [{}])[0].get("meeting_url", "")
         if not url:
             logger.error("Provide a meeting URL with --url or add one to config.json")
             sys.exit(1)
@@ -278,6 +329,7 @@ def main():
                 duration_minutes = cls_entry.get("duration_minutes", 60),
             )
 
+        from scheduler import ClassScheduler
         scheduler = ClassScheduler(config, on_class_start)
         next_cls = scheduler.get_next_class()
         if next_cls:
@@ -286,11 +338,12 @@ def main():
                 f"({next_cls.get('day')})"
             )
         else:
-            logger.info("No upcoming classes today. Watching schedule...")
+            logger.info("No valid upcoming classes in the schedule.")
 
         scheduler.start_background()
 
         # ── WhatsApp monitor ─────────────────────────────────────
+        wa_monitor = None
         wa_cfg = config.get("whatsapp", {})
         if wa_cfg.get("enabled", True) and not args.no_whatsapp:
 
@@ -310,7 +363,7 @@ def main():
 
                 if scheduled_time is None:
                     logger.info(
-                        f"[WhatsApp] No time in message → joining {subject} now: {url}"
+                        f"[WhatsApp] No time in message → joining {subject} now"
                     )
                     join_meeting(url, platform, subject, duration)
                 else:
@@ -319,13 +372,14 @@ def main():
                     logger.info(
                         f"[WhatsApp] Scheduled join for {subject} "
                         f"at {scheduled_time.strftime('%H:%M')} "
-                        f"(in {delay//60}m {delay%60}s): {url}"
+                        f"(in {delay//60}m {delay%60}s)"
                     )
                     def _delayed_join():
                         time.sleep(delay)
                         join_meeting(url, platform, subject, duration)
                     threading.Thread(target=_delayed_join, daemon=True).start()
 
+            from modules.whatsapp_monitor import WhatsAppMonitor
             wa_monitor = WhatsAppMonitor(config, on_meeting_found)
             logger.info(
                 f"[WhatsApp] Monitoring {len(wa_cfg.get('groups', []))} group(s). "
@@ -340,7 +394,12 @@ def main():
             while True:
                 time.sleep(60)
         except KeyboardInterrupt:
-            logger.info("Agent shut down.")
+            logger.info("Stopping active session and saving lecture notes...")
+        finally:
+            scheduler.stop()
+            agent.shutdown()
+            if wa_monitor:
+                wa_monitor.stop()
 
 
 if __name__ == "__main__":

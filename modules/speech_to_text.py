@@ -66,7 +66,7 @@ class SpeechToText:
             )
             text = result.get("text", "").strip()
             if text:
-                logger.debug(f"Transcribed: {text}")
+                logger.debug("Transcribed audio segment")
             return text
 
         except Exception as e:

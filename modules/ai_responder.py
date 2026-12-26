@@ -46,11 +46,11 @@ class AIResponder:
         question_text: The sentence in which the teacher addressed the student
         """
         if trigger_type == "attendance":
-            logger.info(f"Responding to attendance: '{self.default_response}'")
+            logger.info("Responding to attendance")
             return self.default_response
 
         if trigger_type == "question":
-            logger.info(f"Generating answer for question: '{question_text}'")
+            logger.info("Generating answer for question")
             return self._ask_llm(question_text)
 
         return self.default_response

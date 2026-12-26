@@ -39,7 +39,7 @@ class MeetingJoiner:
 
     def join(self, meeting_url: str, platform: str) -> bool:
         """Open the browser and join the meeting. Returns True on success."""
-        logger.info(f"Joining {platform} meeting: {meeting_url}")
+        logger.info(f"Joining {platform} meeting")
         self._start_browser()
 
         handler_name = self.PLATFORM_HANDLERS.get(platform)

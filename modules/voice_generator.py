@@ -45,16 +45,11 @@ class VoiceGenerator:
         Returns the path to the generated .wav file.
         """
         if not HAS_TTS:
-            logger.warning(f"Simulated synthesis of: '{text}' (TTS not installed)")
-            self._ensure_reference()
-            import shutil
-            shutil.copyfile(self.reference_wav, output_path)
-            return output_path
-            
-        self._ensure_model()
+            raise RuntimeError("Speech synthesis requires the optional TTS package")
         self._ensure_reference()
+        self._ensure_model()
 
-        logger.info(f"Synthesising: '{text}'")
+        logger.info("Synthesising response")
         self._tts.tts_to_file(
             text=text,
             file_path=output_path,
@@ -73,10 +68,6 @@ class VoiceGenerator:
 
     def _ensure_model(self):
         """Load TTS model on first use (lazy initialisation)."""
-        if not HAS_TTS:
-            logger.warning(f"Voice cloning is disabled (TTS package missing). Would have spoken: '{self.model_name}'")
-            return
-            
         if self._tts is None:
             logger.info(f"Loading TTS model: {self.model_name} (first run may take a while…)")
             self._tts = TTS(model_name=self.model_name, progress_bar=True, gpu=False)

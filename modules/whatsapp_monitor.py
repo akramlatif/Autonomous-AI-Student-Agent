@@ -173,12 +173,12 @@ class WhatsAppMonitor:
 
             if scheduled_dt:
                 logger.info(
-                    f"[{group_name}] Meeting link found: {url} "
+                    f"[{group_name}] Meeting link found "
                     f"| Scheduled at: {scheduled_dt.strftime('%H:%M')}"
                 )
             else:
                 logger.info(
-                    f"[{group_name}] Meeting link found: {url} "
+                    f"[{group_name}] Meeting link found "
                     f"| No time specified  joining immediately"
                 )
 
