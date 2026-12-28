@@ -81,6 +81,18 @@ class NotesTests(unittest.TestCase):
                 main()
         self.assertEqual(error.exception.code, 2)
 
+    def test_incomplete_local_notes(self):
+        self.notes.use_local_llm = True
+        requests = Mock()
+        with patch.dict(sys.modules, {"requests": requests}):
+            for result in ({"done": False}, {"done": True, "done_reason": "length"}):
+                requests.post.return_value.json.return_value = dict(result, response="partial")
+                self.notes.add_segment("Original lecture")
+                with self.assertLogs("modules.notes_generator"):
+                    text = Path(self.notes.generate()).read_text(encoding="utf-8")
+                self.assertIn("Original lecture", text)
+                self.assertNotIn("partial", text)
+
     def test_blank_import(self):
         source = self.root / "empty"
         source.write_text("  \n")

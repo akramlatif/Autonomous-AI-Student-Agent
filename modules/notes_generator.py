@@ -105,7 +105,7 @@ class NotesGenerator:
             )
             response.raise_for_status()
             data = response.json()
-            if data.get("done_reason") == "length":
+            if data.get("done") is not True or data.get("done_reason") not in (None, "stop"):
                 raise ValueError("Incomplete notes")
             return data["response"]
 
