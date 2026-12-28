@@ -222,6 +222,8 @@ def main():
     parser.add_argument("--subject", default="Lecture", help="Subject for imported notes")
     parser.add_argument("--offline", action="store_true", help="Format the imported text without an AI provider")
     args = parser.parse_args()
+    if args.transcript is not None and not args.transcript.strip():
+        parser.error("--transcript requires a non-empty path")
     if args.offline and not args.transcript:
         parser.error("--offline requires --transcript")
     if not args.offline:

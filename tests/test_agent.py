@@ -74,6 +74,13 @@ class NotesTests(unittest.TestCase):
         )
         self.assertIn("Closing topic", Path(result.stdout.strip()).read_text(encoding="utf-8"))
 
+    def test_empty_path_never_starts_agent(self):
+        with patch.object(sys, "argv", ["main.py", "--transcript", "  "]):
+            with patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                from main import main
+                main()
+        self.assertEqual(error.exception.code, 2)
+
     def test_blank_import(self):
         source = self.root / "empty"
         source.write_text("  \n")
