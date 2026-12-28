@@ -29,6 +29,11 @@ a meeting, microphone, network connection or third-party Python dependencies.
 python main.py --transcript lecture.txt --subject "Operating Systems" --offline
 ```
 
+Use --output-dir "data/lecture_notes/week 1" to override the configured
+destination for one import. Missing folders are created automatically.
+Files outside data/lecture_notes may be visible to Git. Export binary
+documents as UTF-8 text before importing them.
+
 Offline mode writes the original text as Markdown. Omit `--offline` to request
 study notes from the configured provider. OpenAI mode sends transcript sections
 to OpenAI. Local mode sends them to the configured Ollama server. Use only
