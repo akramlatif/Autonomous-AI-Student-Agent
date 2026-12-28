@@ -93,6 +93,14 @@ class NotesTests(unittest.TestCase):
                 self.assertIn("Original lecture", text)
                 self.assertNotIn("partial", text)
 
+    def test_binary_import(self):
+        source = self.root / "binary"
+        source.write_bytes(b"abc\x00def")
+        with patch.object(self.notes, "_call_llm") as provider:
+            with self.assertRaisesRegex(ValueError, "UTF-8"):
+                self.notes.generate_from_file(source)
+            provider.assert_not_called()
+
     def test_blank_import(self):
         source = self.root / "empty"
         source.write_text("  \n")

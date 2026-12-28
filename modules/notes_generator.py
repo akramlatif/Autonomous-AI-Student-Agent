@@ -53,6 +53,8 @@ class NotesGenerator:
     def generate_from_file(self, transcript_path: str, subject: str = "Lecture",
                            *, offline: bool = False) -> str:
         text = Path(transcript_path).read_text(encoding="utf-8-sig")
+        if "\x00" in text:
+            raise ValueError("Expected a UTF-8 text transcript without NUL bytes")
         if not text.strip():
             raise ValueError("The transcript is empty")
         return self._generate(text, subject, offline)
