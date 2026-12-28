@@ -114,6 +114,19 @@ class NotesTests(unittest.TestCase):
                     main()
             self.assertEqual(error.exception.code, 2)
 
+    def test_import_destination(self):
+        from main import main
+        source = self.root / "lecture.txt"
+        source.write_text("Lecture", encoding="utf-8-sig")
+        destination = self.root / "course" / "week 1"
+        with patch.object(sys, "argv", ["main.py", "--offline", "--transcript", str(source),
+                                        "--output-dir", str(destination)]):
+            with patch("builtins.print") as output:
+                main()
+        path = Path(output.call_args.args[0])
+        self.assertEqual(path.parent, destination)
+        self.assertTrue(path.is_file())
+
     def test_blank_import(self):
         source = self.root / "empty"
         source.write_text("  \n")

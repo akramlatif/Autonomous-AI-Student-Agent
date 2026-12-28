@@ -221,7 +221,10 @@ def main():
     parser.add_argument("--transcript", help="UTF-8 transcript to process without meeting or audio devices")
     parser.add_argument("--subject", default="Lecture", help="Subject for imported notes")
     parser.add_argument("--offline", action="store_true", help="Format the imported text without an AI provider")
+    parser.add_argument("--output-dir", help="Destination directory for imported notes")
     args = parser.parse_args()
+    if args.output_dir is not None and (not args.transcript or not args.output_dir.strip()):
+        parser.error("--output-dir requires --transcript and a non-empty directory")
     if args.transcript is not None and not args.transcript.strip():
         parser.error("--transcript requires a non-empty path")
     if args.offline and not args.transcript:
@@ -239,7 +242,10 @@ def main():
     setup_logging(config.get("log_level", "INFO"))
     if args.transcript:
         try:
-            path = NotesGenerator(config).generate_from_file(
+            notes = NotesGenerator(config)
+            if args.output_dir:
+                notes.output_dir = Path(args.output_dir)
+            path = notes.generate_from_file(
                 args.transcript, args.subject, offline=args.offline)
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
