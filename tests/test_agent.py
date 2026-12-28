@@ -101,6 +101,19 @@ class NotesTests(unittest.TestCase):
                 self.notes.generate_from_file(source)
             provider.assert_not_called()
 
+    def test_config_errors(self):
+        from main import load_config, main
+        config = self.root / "settings.json"
+        config.write_text("{}", encoding="utf-8-sig")
+        self.assertEqual(load_config(config), {})
+        for value in ("[", "[]"):
+            config.write_text(value)
+            with patch.object(sys, "argv", ["main.py", "--config", str(config),
+                                            "--offline", "--transcript", "input.txt"]):
+                with patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                    main()
+            self.assertEqual(error.exception.code, 2)
+
     def test_blank_import(self):
         source = self.root / "empty"
         source.write_text("  \n")

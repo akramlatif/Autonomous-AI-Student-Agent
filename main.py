@@ -64,7 +64,7 @@ logger = logging.getLogger("main")
 # ─── Config Loader ────────────────────────────────────────────────────────────
 
 def load_config(path: str = "config.json") -> dict:
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8-sig") as f:
         return json.load(f)
 
 
@@ -230,7 +230,12 @@ def main():
         from dotenv import load_dotenv
         load_dotenv(Path(args.config).resolve().with_name(".env"))
 
-    config = load_config(args.config)
+    try:
+        config = load_config(args.config)
+        if not isinstance(config, dict):
+            raise ValueError("Expected a JSON object")
+    except (OSError, ValueError) as exc:
+        parser.error(f"Cannot load {args.config}: {exc}")
     setup_logging(config.get("log_level", "INFO"))
     if args.transcript:
         try:
